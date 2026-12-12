@@ -63,6 +63,16 @@ int AudioPipe::lws_callback(struct lws *wsi,
         lwsl_err("AudioPipe::lws_service_thread LWS_CALLBACK_CLIENT_CONNECTION_ERROR: %s, response status %d\n", in ? (char *)in : "(null)", rc); 
         if (ap) {
           ap->m_state = LWS_CLIENT_FAILED;
+          ap->m_connectFailStatus = rc;
+          {
+            // Deepgram names the reason in a header; lws has the response
+            // headers until this callback returns.
+            static const char hdr[] = "dg-error:";
+            char detail[512];
+            if (lws_hdr_custom_copy(wsi, detail, sizeof(detail), hdr, sizeof(hdr) - 1) > 0) {
+              ap->m_connectFailDetail = detail;
+            }
+          }
           ap->m_callback(ap->m_uuid.c_str(), AudioPipe::CONNECT_FAIL, (char *) in, ap->isFinished());
           // terminal: no LWS_CALLBACK_CLIENT_CLOSED follows a failed connect, so
           // fulfill the close promise here or the reaper would block forever.

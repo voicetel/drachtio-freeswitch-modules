@@ -15,6 +15,20 @@ live-credentials soak (see `docs/TESTING.md`).
 
 ---
 
+## v0.8.6 — 2026-12-12
+
+- **Provider refusals carry their status.** A consumer could not tell a
+  rejected configuration from an unreachable service (callBroadcast #464).
+  - `deepgram_transcribe::connect_failed` adds `status` (the HTTP status of the
+    refused websocket upgrade) and `detail` (Deepgram's `dg-error` header) to
+    `reason`. Both are absent when there was no HTTP answer.
+  - mod_google_transcribe's error event adds `code`, the `google.rpc.Code`
+    number, for in-band and stream-end errors alike.
+  Existing fields are unchanged. The header read was checked against
+  libwebsockets 4.3.5 with 400, 401, 403, 503 and refused connections.
+
+---
+
 ## v0.8.5 — 2026-10-10
 
 - **mod_deepgram_transcribe carries nova-3 hints.** `DEEPGRAM_SPEECH_KEYTERMS`
