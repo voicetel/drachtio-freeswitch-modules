@@ -374,6 +374,15 @@ namespace {
                  {"reason":"..."} JSON for the consumer */
               cJSON* json = cJSON_CreateObject();
               cJSON_AddStringToObject(json, "reason", reason);
+              /* a refused upgrade: what Deepgram answered, so the consumer can
+                 tell a rejected configuration from an unreachable service */
+              const deepgram::AudioPipe* ap = static_cast<const deepgram::AudioPipe*>(tech_pvt->pAudioPipe);
+              if (ap && ap->connectFailStatus() > 0) {
+                cJSON_AddNumberToObject(json, "status", ap->connectFailStatus());
+                if (!ap->connectFailDetail().empty()) {
+                  cJSON_AddStringToObject(json, "detail", ap->connectFailDetail().c_str());
+                }
+              }
               char* jsonString = cJSON_PrintUnformatted(json);
               tech_pvt->responseHandler(session, TRANSCRIBE_EVENT_CONNECT_FAIL, jsonString, tech_pvt->bugname, finished);
               free(jsonString);

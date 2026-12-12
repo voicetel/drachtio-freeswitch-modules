@@ -564,6 +564,7 @@ static void *SWITCH_THREAD_FUNC grpc_read_thread(switch_thread_t *thread, void *
       cJSON* json = cJSON_CreateObject();
       cJSON_AddStringToObject(json, "type", "error");
       cJSON_AddStringToObject(json, "error", status.message().c_str());
+      cJSON_AddNumberToObject(json, "code", status.code()); /* google.rpc.Code */
       char* jsonString = cJSON_PrintUnformatted(json);
       /* responseHandler strcmp()s its json argument, so a NULL here (OOM)
          crashed the read thread's caller chain; the Finish()-status error
@@ -702,6 +703,7 @@ static void *SWITCH_THREAD_FUNC grpc_read_thread(switch_thread_t *thread, void *
       cJSON* json = cJSON_CreateObject();
       cJSON_AddStringToObject(json, "type", "error");
       cJSON_AddStringToObject(json, "error", status.error_message().c_str());
+      cJSON_AddNumberToObject(json, "code", status.error_code()); /* google.rpc.Code */
       char* jsonString = cJSON_PrintUnformatted(json);
       if (jsonString) {
         if (session) cb->responseHandler(session, jsonString, cb->bugname);

@@ -86,6 +86,12 @@ public:
   void setClosed();
   bool isFinished() { return m_finished;}
 
+  // Why Deepgram refused the websocket upgrade: the HTTP status (0 when there
+  // was no HTTP answer) and its dg-error header. Written on the lws service
+  // thread before CONNECT_FAIL is notified; read them only from that callback.
+  int connectFailStatus() const { return m_connectFailStatus; }
+  const std::string& connectFailDetail() const { return m_connectFailDetail; }
+
   // no default constructor or copying
   AudioPipe() = delete;
   AudioPipe(const AudioPipe&) = delete;
@@ -153,6 +159,8 @@ private:
   struct lws_per_vhost_data* m_vhd;
   notifyHandler_t m_callback;
   std::string m_apiKey;
+  int m_connectFailStatus = 0;
+  std::string m_connectFailDetail;
   /* cross-thread flags (written by reaper/finish, read by lws callbacks) */
   std::atomic<bool> m_gracefulShutdown;
   std::atomic<bool> m_finished;
