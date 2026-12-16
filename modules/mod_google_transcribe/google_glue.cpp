@@ -546,7 +546,7 @@ static void *SWITCH_THREAD_FUNC grpc_read_thread(switch_thread_t *thread, void *
     /* The raw provider response, for TranscriptionProviderData: Twilio
        forwards the provider's own message verbatim under a ProviderData
        envelope when enableProviderData is set (live capture 2026-10-01,
-       callBroadcast #230). Serialize once per response and attach it to
+       platform task 230). Serialize once per response and attach it to
        every result event fired from it; the consumer decides whether to
        emit it. always_print_primitive_fields matches the captured shape
        (confidence 0.0 and speaker_label "" are present). */

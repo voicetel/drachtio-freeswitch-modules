@@ -4,7 +4,7 @@ Changes since VoiceTel took over maintenance of this fork (baseline:
 `aa07b27`, "README: mark fork as voicetel-maintained").
 
 Scope of maintenance: the four streaming speech-to-text modules used by
-callBroadcast — `mod_deepgram_transcribe`, `mod_google_transcribe`,
+VoiceML: `mod_deepgram_transcribe`, `mod_google_transcribe`,
 `mod_aws_transcribe`, `mod_azure_transcribe` — plus `mod_audio_fork`. All other
 modules are inherited from upstream and unmaintained.
 
@@ -18,7 +18,7 @@ live-credentials soak (see `docs/TESTING.md`).
 ## v0.8.6 — 2026-12-12
 
 - **Provider refusals carry their status.** A consumer could not tell a
-  rejected configuration from an unreachable service (callBroadcast #464).
+  rejected configuration from an unreachable service (platform task 464).
   - `deepgram_transcribe::connect_failed` adds `status` (the HTTP status of the
     refused websocket upgrade) and `detail` (Deepgram's `dg-error` header) to
     `reason`. Both are absent when there was no HTTP answer.
@@ -34,12 +34,12 @@ live-credentials soak (see `docs/TESTING.md`).
 - **mod_deepgram_transcribe carries nova-3 hints.** `DEEPGRAM_SPEECH_KEYTERMS`
   (comma list) is read from the channel and emitted as Deepgram `keyterm`
   query params — nova-3's hint carrier (keywords remain nova-2-and-older's).
-  callBroadcast's `<Gather hints>` sets it when the tenant model is nova-3
-  (callBroadcast #231; Go side `661e329e`). **[build]** compiles against the
+  VoiceML's `<Gather hints>` sets it when the tenant model is nova-3
+  (platform task 231; Go side `661e329e`). **[build]** compiles against the
   deployed FS 1.11.3 tree; live keyterm delivery verified by the
   `gather-speech-deepgram` probe family once rolled.
 - **mod_aws_transcribe delivers the post-hangup final.** The interrupted
-  utterance's tail was lost three ways, fixed together (callBroadcast #241,
+  utterance's tail was lost three ways, fixed together (platform task 241,
   diagnosed live 2026-10-10 with syslog_debug captures):
   1. the SDK's `SetTranscriptEventCallback` gated on the FS session, dropping
      the final TranscriptEvent before it ever reached the worker — events are
@@ -65,7 +65,7 @@ live-credentials soak (see `docs/TESTING.md`).
 - **mod_google_transcribe dropped the post-hangup tail.** The grpc read
   thread exited the moment the FS session lookup failed, losing the
   interrupted final result that arrives after cleanup's WritesDone —
-  Twilio delivers it (live golden, callBroadcast #241). The thread now
+  Twilio delivers it (live golden, platform task 241). The thread now
   keeps draining and fires every event session-less via
   `google_fire_session_less` (Unique-ID + transcription-vendor +
   media-bugname + body — the headers the ESL consumer reads); the
@@ -73,10 +73,10 @@ live-credentials soak (see `docs/TESTING.md`).
   skipped. **[build]** compiles against the deployed googleapis tree.
 - **mod_google_transcribe attaches the raw provider response.** Every
   result event now carries the full StreamingRecognizeResponse serialized
-  with protobuf JSON under `provider_data`, which callBroadcast wraps as
+  with protobuf JSON under `provider_data`, which VoiceML wraps as
   TranscriptionProviderData when the document set enableProviderData —
   Twilio forwards the provider message verbatim under a ProviderData
-  envelope (live capture 2026-10-01, callBroadcast #230). **[build]**
+  envelope (live capture 2026-10-01, platform task 230). **[build]**
 
 ## v0.8.3 — 2026-10-01
 
@@ -94,7 +94,7 @@ live-credentials soak (see `docs/TESTING.md`).
   linked aws-sdk-cpp 1.11.902 build the correct
   `transcribestreaming.{Region}.amazonaws.com` host, so no endpoint
   override was needed. **[build]** compiles/links against the deployed
-  SDK tree; live-credentials verification pending (callBroadcast #249).
+  SDK tree; live-credentials verification pending (platform task 249).
 
 ## v0.8.2 — 2026-09-29
 
@@ -114,7 +114,7 @@ live-credentials soak (see `docs/TESTING.md`).
 ### Verification
 - **Compile/link:** all five modules' TUs compile clean against FS 1.10
   headers (host checks); all five compile **and link** in the layer-3 build
-  against **FreeSWITCH 1.11.3** (the callBroadcast installer's current pin,
+  against **FreeSWITCH 1.11.3** (the VoiceML installer's current pin,
   `FS_VERSION` default). `mod_google_transcribe`'s TU also compiles against
   the real generated googleapis protos + gRPC headers.
 - **[unit]** `make -C tests` 9/9; `make -C tests sanitize` ASan/UBSan clean.
@@ -133,7 +133,7 @@ live-credentials soak (see `docs/TESTING.md`).
   FS 1.11.3 fails with "invalid use of incomplete type 'switch_media_bug_t'".
   The flag is now read with the public `switch_core_media_bug_test_flag`,
   which exists in 1.10 and 1.11 alike. v0.8.0's compile check ran against
-  1.10.12 headers only. **[build]** against FS 1.11.3 on the callBroadcast
+  1.10.12 headers only. **[build]** against FS 1.11.3 on the VoiceML
   fleet.
 
 ## v0.8.0 — 2026-09-29
@@ -488,7 +488,7 @@ transcribes only the audio the channel sends, as a mono stream. It captures
 both directions (read-driven, so frames keep arriving while nothing is sent)
 and forwards the second channel alone.
 
-Why: on the callBroadcast fleet, Google's per-channel recognition of a
+Why: on the VoiceML fleet, Google's per-channel recognition of a
 `stereo` stream returned results for channel 2 only — channel 1's speech never
 came back with the default, `latest_long` or `phone_call` model — although
 recognizing the same stream jointly transcribed channel 1, and both channels
@@ -827,7 +827,7 @@ bug name instead of an empty string).
   of the FS-independent units (`base64.hpp`, `simple_buffer.h` — the latter
   unchanged by these fixes).
 - **[build]** All four modules rebuilt from the fixed sources with the exact
-  callBroadcast-installer recipes against FreeSWITCH 1.10.12 in Docker
+  VoiceML-installer recipes against FreeSWITCH 1.10.12 in Docker
   (aws-sdk-cpp static stack, Speech SDK 1.49.0, googleapis gens):
   compile + link clean, `module_exists` = true for all four, 5 transcribe
   APIs registered. The only warning is a pre-existing `speaker_tag`
@@ -950,7 +950,7 @@ First tagged release: the four transcribe modules. **[unit] [build]**
   → `memset(cb, 0, sizeof(*cb))`; `argv[1]` dereferenced before the `argc` check in
   all four API handlers (NULL-deref crash) → guarded; unterminated credential
   `strncpy`; deepgram LWS_PRE reset, NULL-`ap` logs, api-key bound, resampler math,
-  `&version=`; defensive `responseHandler` (no event-subclass renames — callBroadcast
+  `&version=`; defensive `responseHandler` (no event-subclass renames — VoiceML
   consumes those).
 - **Tier 1+2 optimizations:** aws transcript JSON via cJSON (correct escaping,
   identical shape); google `const&` protobuf loop vars + lazy VAD buffer; azure
