@@ -107,7 +107,7 @@ to the installer repo to reproduce this layer.
 
 Key installer paths inside the image: `PREFIX=/usr/local/freeswitch`, and
 `FS_SRC` and `FORK_SRC`, the FreeSWITCH and module sources, which the installer
-defines under `/usr/local/src`.
+puts under its `SRC_DIR`.
 
 ### The smoke test (the load gate)
 Gate on `module_exists` (authoritative) after boot. `fs_cli -x "load mod_x"`
