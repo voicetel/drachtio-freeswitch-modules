@@ -25,7 +25,7 @@ make calls.
 ### Build flags
 
 Append to the per-module compile/link in the installer's `install_mod_*` recipe
-(`callBroadcast/freeswitch/install-freeswitch-debian-trixie.sh`):
+(`voiceml/freeswitch/install-freeswitch-debian-trixie.sh`):
 
 - **ASan + UBSan** (memory safety, UAF, UB):
   `-fsanitize=address,undefined -fno-omit-frame-pointer -g`

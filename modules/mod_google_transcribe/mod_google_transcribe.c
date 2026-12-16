@@ -24,7 +24,7 @@ static switch_status_t do_stop(switch_core_session_t *session, char* bugname);
    read thread uses it for the post-hangup tail: after WritesDone the
    server still streams the interrupted final result(s), but the FS
    session is often already destroyed, so session_locate fails and there
-   is no channel to stamp. The ESL consumer (callBroadcast) routes these
+   is no channel to stamp. The ESL consumer (VoiceML) routes these
    events by Unique-ID and reads only transcription-vendor /
    media-bugname / the body, so those four headers carry everything it
    needs. subclass is one of the TRANSCRIBE_EVENT_* names (RESULTS for a

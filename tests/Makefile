@@ -22,7 +22,7 @@ CXXFLAGS ?= -std=c++11 -g -O0 -Wall -Wextra
 COVFLAGS  = --coverage
 BUILD     = build
 
-# simple_buffer.h is shared by the four callBroadcast-utilized transcribe modules.
+# simple_buffer.h is shared by the four VoiceML-utilized transcribe modules.
 # base64.hpp is not used by those four; it lives in mod_audio_fork (tested here as
 # general repo coverage, with a note that it is outside the utilized set).
 DEEPGRAM  = ../modules/mod_deepgram_transcribe

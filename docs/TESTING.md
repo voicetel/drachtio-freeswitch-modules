@@ -69,16 +69,16 @@ the header, and add it to `TESTS`/`COV_SRCS` in `tests/Makefile`.
 
 This proves the module compiles, links, and `dlopen`s into a running FreeSWITCH
 with all `switch_*` symbols resolved (and its API verb registers). It reuses
-callBroadcast's known-good FreeSWITCH installer with the module branch injected.
+VoiceML's known-good FreeSWITCH installer with the module branch injected.
 
-The callBroadcast installer lives in its own private repo (not part of this
+The VoiceML installer lives in its own private repo (not part of this
 tree); the closest public artifact for its build recipes is the
 [`ansible-role-fsmrf`](https://github.com/davehorton/ansible-role-fsmrf) role
 (also referenced from the module READMEs' Building sections). You need access
 to the installer repo to reproduce this layer.
 
 ### Pattern
-1. Build context in scratch (NOT the repo): copy `callBroadcast/freeswitch/`, and
+1. Build context in scratch (NOT the repo): copy `voiceml/freeswitch/`, and
    `git clone --branch <branch> <repo>` into it.
 2. Dockerfile: `FROM debian:trixie`, install build deps, run the installer with the
    branch wired in, then a smoke test.
@@ -88,7 +88,7 @@ to the installer repo to reproduce this layer.
 ### Gotchas that each cost a failed build (bake these in)
 - **`libpcre2-dev`** — FS 1.10.12 `configure` hard-requires `libpcre2-8.pc`, which
   the installer only gets transitively. Add `libpcre2-dev` to the Dockerfile apt
-  line or configure aborts. (This is a latent fragility in callBroadcast's
+  line or configure aborts. (This is a latent fragility in VoiceML's
   installer too — it should add it to its apt list.)
 - **`JOBS=2`** — the installer uses `make -j$(nproc)`; on a 14 GiB host with other
   processes, `-j20` (and even `-j4`) OOM-kills the FreeSWITCH link (exit 137). Set
@@ -98,16 +98,16 @@ to the installer repo to reproduce this layer.
   needing `DEPLOY_REPO_PAT`. In the context copy of the installer, neuter
   `install_mod_audio_stream` to a no-op and soften the `mod_audio_stream.so` `die`
   in `verify()` to a `warn`.
-- **`mod_audio_fork` is not built by the installer** (callBroadcast dropped it). Add
+- **`mod_audio_fork` is not built by the installer** (VoiceML dropped it). Add
   a Dockerfile `RUN` that compiles it from the staged source with the same recipe
   the installer uses for the libwebsockets-based modules (gcc/g++ `-c` each source
   with `-I$FS_SRC/src/include -I$FS_SRC/libs/libteletone/src -I/usr/include/uuid` +
   FS cflags, then `g++ -shared ... $(pkg-config --libs libwebsockets) -lstdc++
   -lpthread`, install to `$PREFIX/lib/freeswitch/mod/`).
 
-Key installer paths inside the image: `PREFIX=/usr/local/freeswitch`,
-`FS_SRC=/usr/local/src/callbroadcast/freeswitch`,
-`FORK_SRC=/usr/local/src/callbroadcast/drachtio-freeswitch-modules`.
+Key installer paths inside the image: `PREFIX=/usr/local/freeswitch`, and
+`FS_SRC` and `FORK_SRC`, the FreeSWITCH and module sources, which the installer
+puts under its `SRC_DIR`.
 
 ### The smoke test (the load gate)
 Gate on `module_exists` (authoritative) after boot. `fs_cli -x "load mod_x"`

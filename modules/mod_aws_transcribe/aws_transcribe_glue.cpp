@@ -518,7 +518,7 @@ public:
 					   (Close alone) completes the RPC WITHOUT finalizing
 					   the buffered audio — observed live 2026-10-10:
 					   outcome OK, no final TranscriptEvent, tail lost
-					   (callBroadcast #241). */
+					   (platform task 241). */
 					pStream->WriteAudioEvent(Aws::TranscribeStreamingService::Model::AudioEvent{});
 					pStream->flush();
 					pStream->Close();
