@@ -18,6 +18,7 @@
 #include "mod_deepgram_transcribe.h"
 #include "parser.hpp"
 #include "audio_pipe.hpp"
+#include "flux_path.hpp"
 
 #define RTP_PACKETIZATION_PERIOD 20
 #define FRAME_SIZE_8000  320 /*which means each 20ms frame as 320 bytes at 8 khz (1 channel only)*/
@@ -199,6 +200,15 @@ namespace {
     const char *tier = switch_channel_get_variable(channel, "DEEPGRAM_SPEECH_TIER") ;
     std::ostringstream oss;
     LanguageInfo info;
+
+    /* v2 takes one channel; a two-channel capture stays on v1, which refuses
+       the model */
+    if (!customModel && channels == 1 && deepgram::isFluxModel(model)) {
+      path = deepgram::constructFluxPath(model, sampleRate, [channel](const char* name) {
+        return switch_channel_get_variable(channel, name);
+      });
+      return path;
+    }
 
     oss << "/v1/listen?";
 
