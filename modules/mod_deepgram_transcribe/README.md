@@ -44,6 +44,7 @@ Stop transcription on the channel.
 | DEEPGRAM_SPEECH_NUMERALS | https://developers.deepgram.com/documentation/features/numerals/ |
 | DEEPGRAM_SPEECH_SEARCH | https://developers.deepgram.com/documentation/features/search/ |
 | DEEPGRAM_SPEECH_KEYWORDS | https://developers.deepgram.com/documentation/features/keywords/ |
+| DEEPGRAM_SPEECH_KEYTERMS | comma-separated [key terms](https://developers.deepgram.com/docs/keyterm) (nova-3 and Flux) |
 | DEEPGRAM_SPEECH_REPLACE | https://developers.deepgram.com/documentation/features/replace/  |
 | DEEPGRAM_SPEECH_TAG | https://developers.deepgram.com/documentation/features/tag/ |
 | DEEPGRAM_SPEECH_ENDPOINTING  | https://developers.deepgram.com/documentation/features/endpointing/ |
@@ -51,24 +52,45 @@ Stop transcription on the channel.
 
 #### Flux models
 
-A `DEEPGRAM_SPEECH_MODEL` of `flux-general-en` or `flux-general-multi` on a mono
-capture is served by [`/v2/listen`](https://developers.deepgram.com/reference/speech-to-text/listen-flux).
+A `DEEPGRAM_SPEECH_MODEL` of `flux-general-en` or `flux-general-multi` (or a
+pinned version such as `flux-general-en-v1.5`) is served by [`/v2/listen`](https://developers.deepgram.com/reference/speech-to-text/listen-flux).
 It reads these variables and no others, because v2 refuses a parameter it does
 not know:
 
 | variable | Description |
 | --- | ----------- |
-| DEEPGRAM_SPEECH_EOT_THRESHOLD | confidence that ends a turn |
-| DEEPGRAM_SPEECH_EAGER_EOT_THRESHOLD | confidence for an early end of turn |
-| DEEPGRAM_SPEECH_EOT_TIMEOUT_MS | silence that ends a turn whatever the confidence |
+| DEEPGRAM_SPEECH_EOT_THRESHOLD | confidence that ends a turn, 0.5 to 1.0 (Deepgram's default is 0.7) |
+| DEEPGRAM_SPEECH_EAGER_EOT_THRESHOLD | confidence for an early end of turn, 0.3 to 0.9 and not above the one before; setting it enables `EagerEndOfTurn` and `TurnResumed` |
+| DEEPGRAM_SPEECH_EOT_TIMEOUT_MS | silence that ends a turn whatever the confidence, 500 to 60000 (default 5000) |
 | DEEPGRAM_SPEECH_PROFANITY_FILTER, DEEPGRAM_SPEECH_NUMERALS | as above |
 | DEEPGRAM_SPEECH_KEYTERMS | comma-separated key terms |
 | DEEPGRAM_SPEECH_LANGUAGE_HINTS | comma-separated languages, `flux-general-multi` only |
+| DEEPGRAM_SPEECH_REDACT | `numbers` or `aggressive_numbers`; Deepgram refuses the connection for any other value |
 | DEEPGRAM_SPEECH_TAG | as above |
 
+The command still requires `lang-code`, but it is not sent: the model sets the
+language. Flux is mono only. `stereo`, a value outside the ranges above, or a
+request over 4095 characters fails the start command, with the reason in the
+FreeSWITCH log. Audio is sent in 80 ms chunks, as Deepgram recommends for Flux.
+
 Results arrive on `deepgram_transcribe::transcription` as Deepgram's `TurnInfo`
-messages: `transcript` is the whole turn so far, and `event` is `EndOfTurn` on
-the last one.
+messages: `transcript` is the whole turn so far, and `event` is one of:
+
+| `event` | meaning |
+| --- | --- |
+| `StartOfTurn` | the caller began speaking; use it for barge-in |
+| `Update` | the transcript so far. Delivered with or without `interim`, unless it is empty |
+| `EagerEndOfTurn` | the caller has probably finished |
+| `TurnResumed` | the caller went on after an `EagerEndOfTurn`; discard any prepared reply |
+| `EndOfTurn` | the turn is over and `transcript` is final |
+
+`Connected`, `Warning` and `Error` messages arrive on the same event, so check
+`type` before reading `transcript`.
+
+**A stop or hangup in the middle of a turn does not produce an `EndOfTurn`.**
+Deepgram does not finalize an open turn when the stream closes, and the module
+does not deliver what arrives after the stop. Keep the latest `Update` if you
+need those last words.
 
 
 ### Events

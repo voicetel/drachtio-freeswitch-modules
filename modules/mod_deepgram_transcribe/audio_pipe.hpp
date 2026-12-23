@@ -47,7 +47,8 @@ public:
 
   // constructor
   AudioPipe(const char* uuid, const char* host, unsigned int port, const char* path, 
-    size_t bufLen, size_t minFreespace, const char* apiKey, notifyHandler_t callback);
+    size_t bufLen, size_t minFreespace, const char* apiKey, notifyHandler_t callback,
+    size_t minSendBytes = 0);
   ~AudioPipe();  
 
   LwsState_t getLwsState(void) { return m_state; }
@@ -133,6 +134,7 @@ private:
   static void processPendingWrites(lws_per_vhost_data *vhd);
   
   bool connect_client(struct lws_per_vhost_data *vhd);
+  bool sendBufferedAudio(struct lws *wsi, size_t minBytes);
 
   /* connection-state flag shared between the lws service thread and the
      media-bug/reaper threads; atomic so reads/writes don't race (seq_cst) */
@@ -149,6 +151,10 @@ private:
   size_t m_audio_buffer_max_len;
   size_t m_audio_buffer_write_offset;
   size_t m_audio_buffer_min_freespace;
+  /* hold audio until this many bytes are buffered; 0 sends every frame as it
+     arrives. Set for Flux only, so this copy differs from the audio_fork
+     lineage on purpose: it is a Deepgram requirement, not a transport fix. */
+  const size_t m_minSendBytes;
   uint8_t* m_recv_buf;
   uint8_t* m_recv_buf_ptr;
   size_t m_recv_buf_len;

@@ -191,6 +191,12 @@ namespace {
       return oss.str();
   }
 
+  /* a custom model id takes precedence and is always served on v1 */
+  static bool usesFlux(switch_channel_t *channel) {
+    return !switch_channel_get_variable(channel, "DEEPGRAM_SPEECH_CUSTOM_MODEL") &&
+      deepgram::isFluxModel(switch_channel_get_variable(channel, "DEEPGRAM_SPEECH_MODEL"));
+  }
+
   std::string& constructPath(switch_core_session_t* session, std::string& path, 
     int sampleRate, int channels, const char* language, int interim) {
     switch_channel_t *channel = switch_core_session_get_channel(session);
@@ -201,9 +207,7 @@ namespace {
     std::ostringstream oss;
     LanguageInfo info;
 
-    /* v2 takes one channel; a two-channel capture stays on v1, which refuses
-       the model */
-    if (!customModel && channels == 1 && deepgram::isFluxModel(model)) {
+    if (usesFlux(channel)) {
       path = deepgram::constructFluxPath(model, sampleRate, [channel](const char* name) {
         return switch_channel_get_variable(channel, name);
       });
@@ -420,6 +424,16 @@ namespace {
                    parse failure or transcript-free payload (e.g. Metadata) is
                    forwarded untouched as before */
                 discard = (total > 0 && nonEmpty == 0);
+
+                const char* type = cJSON_GetObjectCstr(json, "type");
+                if (type && 0 == strcmp(type, "TurnInfo")) {
+                  const char* turnEvent = cJSON_GetObjectCstr(json, "event");
+                  discard = !deepgram::fluxForwardTurnInfo(turnEvent ? turnEvent : "", nonEmpty > 0);
+                }
+                else if (type && (0 == strcmp(type, "Error") || 0 == strcmp(type, "Warning"))) {
+                  /* Flux reports these in-band; still forwarded below */
+                  switch_log_printf(SWITCH_CHANNEL_SESSION_LOG(session), SWITCH_LOG_WARNING, "deepgram %s: %s\n", type, message);
+                }
                 cJSON_Delete(json);
               }
               if (discard) {
@@ -453,7 +467,22 @@ namespace {
     memset(tech_pvt, 0, sizeof(private_t));
   
     std::string path;
+    const bool isFlux = usesFlux(channel);
+    std::string error;
+    if (isFlux) {
+      error = deepgram::fluxConfigError(channels, [channel](const char* name) {
+        return switch_channel_get_variable(channel, name);
+      });
+    }
     constructPath(session, path, desiredSampling, channels, lang, interim);
+    if (isFlux && error.empty() && path.length() >= MAX_PATH_LEN) {
+      /* tech_pvt->path would truncate it mid-parameter */
+      error = "request too long; shorten DEEPGRAM_SPEECH_KEYTERMS";
+    }
+    if (!error.empty()) {
+      switch_log_printf(SWITCH_CHANNEL_SESSION_LOG(session), SWITCH_LOG_ERROR, "cannot start deepgram flux: %s\n", error.c_str());
+      return SWITCH_STATUS_FALSE;
+    }
     switch_log_printf(SWITCH_CHANNEL_SESSION_LOG(session), SWITCH_LOG_DEBUG, "path: %s\n", path.c_str());
 
     strncpy(tech_pvt->sessionId, switch_core_session_get_uuid(session), MAX_SESSION_ID);
@@ -488,7 +517,8 @@ namespace {
     /* new throws on failure rather than returning null, so there is no null
        check here (a failed allocation propagates as std::bad_alloc) */
     deepgram::AudioPipe* ap = new deepgram::AudioPipe(tech_pvt->sessionId, tech_pvt->host, tech_pvt->port, tech_pvt->path,
-      buflen, read_impl.decoded_bytes_per_packet, apiKey, eventCallback);
+      buflen, read_impl.decoded_bytes_per_packet, apiKey, eventCallback,
+      isFlux ? deepgram::fluxChunkBytes(desiredSampling) : 0);
 
     tech_pvt->pAudioPipe = static_cast<void *>(ap);
 

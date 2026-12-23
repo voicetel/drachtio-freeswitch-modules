@@ -254,6 +254,23 @@ int AudioPipe::lws_callback(struct lws *wsi,
           return 0;
         }
 
+        /* With chunking on, up to minSendBytes of audio can be waiting for its
+           chunk to fill when CloseStream is queued. It has to go out first:
+           Deepgram stops reading at CloseStream, so the usual text-first order
+           would cut the end off the last utterance. */
+        if (ap->m_minSendBytes > 0) {
+          bool textPending;
+          {
+            std::lock_guard<std::mutex> lk(ap->m_text_mutex);
+            textPending = ap->m_metadata.length() > 0;
+          }
+          if (textPending && ap->sendBufferedAudio(wsi, 1)) {
+            // one write per writeable event; the text goes next time
+            lws_callback_on_writable(wsi);
+            return 0;
+          }
+        }
+
         // check for text frames to send
         {
           std::lock_guard<std::mutex> lk(ap->m_text_mutex);
@@ -285,21 +302,7 @@ int AudioPipe::lws_callback(struct lws *wsi,
         }
 
         // check for audio packets
-        {
-          std::lock_guard<std::mutex> lk(ap->m_audio_mutex);
-          if (ap->m_audio_buffer_write_offset > LWS_PRE) {
-            size_t datalen = ap->m_audio_buffer_write_offset - LWS_PRE;
-            int sent = lws_write(wsi, (unsigned char *) ap->m_audio_buffer + LWS_PRE, datalen, LWS_WRITE_BINARY);
-            /* lws_write returns int (-1 on fatal error); comparing it against
-               the size_t datalen promoted -1 to SIZE_MAX and skipped the error
-               branch entirely, so write failures were silently discarded */
-            if (sent < (int) datalen) {
-              lwsl_err("AudioPipe::lws_service_thread LWS_CALLBACK_CLIENT_WRITEABLE %s attemped to send %lu only sent %d wsi %p..\n", 
-                ap->m_uuid.c_str(), datalen, sent, wsi); 
-            }
-            ap->m_audio_buffer_write_offset = LWS_PRE;
-          }
-        }
+        ap->sendBufferedAudio(wsi, ap->m_minSendBytes);
 
         return 0;
       }
@@ -600,11 +603,11 @@ bool AudioPipe::deinitialize() {
 
 // instance members
 AudioPipe::AudioPipe(const char* uuid, const char* host, unsigned int port, const char* path,
-  size_t bufLen, size_t minFreespace, const char* apiKey, notifyHandler_t callback) :
+  size_t bufLen, size_t minFreespace, const char* apiKey, notifyHandler_t callback, size_t minSendBytes) :
   m_state(LWS_CLIENT_IDLE), m_uuid(uuid), m_host(host), m_port(port), m_path(path),
   m_wsi(nullptr),
   m_audio_buffer_max_len(bufLen), m_audio_buffer_write_offset(LWS_PRE),
-  m_audio_buffer_min_freespace(minFreespace),
+  m_audio_buffer_min_freespace(minFreespace), m_minSendBytes(minSendBytes),
   m_recv_buf(nullptr), m_recv_buf_ptr(nullptr), m_recv_buf_discarding(false),
   m_vhd(nullptr), m_callback(callback), m_apiKey(apiKey),
   m_gracefulShutdown(false), m_finished(false), m_closeSignaled(false) {
@@ -660,8 +663,28 @@ void AudioPipe::bufferForSending(const char* text) {
   addPendingWrite(this);
 }
 
+// Send everything buffered as one binary message, if there is at least minBytes
+// of it. Service thread only; returns whether a write was made.
+bool AudioPipe::sendBufferedAudio(struct lws *wsi, size_t minBytes) {
+  std::lock_guard<std::mutex> lk(m_audio_mutex);
+  if (m_audio_buffer_write_offset <= LWS_PRE) return false;
+  size_t datalen = m_audio_buffer_write_offset - LWS_PRE;
+  if (datalen < minBytes) return false;
+  int sent = lws_write(wsi, (unsigned char *) m_audio_buffer + LWS_PRE, datalen, LWS_WRITE_BINARY);
+  /* lws_write returns int (-1 on fatal error); comparing it against
+     the size_t datalen promoted -1 to SIZE_MAX and skipped the error
+     branch entirely, so write failures were silently discarded */
+  if (sent < (int) datalen) {
+    lwsl_err("AudioPipe::lws_service_thread LWS_CALLBACK_CLIENT_WRITEABLE %s attemped to send %lu only sent %d wsi %p..\n", 
+      m_uuid.c_str(), datalen, sent, wsi); 
+  }
+  m_audio_buffer_write_offset = LWS_PRE;
+  return true;
+}
+
 void AudioPipe::unlockAudioBuffer() {
-  if (m_audio_buffer_write_offset > LWS_PRE) addPendingWrite(this);
+  if (m_audio_buffer_write_offset > LWS_PRE &&
+      m_audio_buffer_write_offset - LWS_PRE >= m_minSendBytes) addPendingWrite(this);
   m_audio_mutex.unlock();
 }
 

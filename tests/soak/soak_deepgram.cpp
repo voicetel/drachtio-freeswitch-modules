@@ -104,7 +104,10 @@ static void oneIteration(int i) {
 
   size_t buflen = LWS_PRE + 320 * 40;
   AudioPipe* ap = new AudioPipe("soak-sess", HOST, (unsigned int)port, PATH,
-                                buflen, 640, "fake-api-key", onNotify);
+                                buflen, 640, "fake-api-key", onNotify,
+                                /* odd iterations run the Flux 80ms chunking:
+                                   held audio, and audio-before-CloseStream */
+                                (i % 2) ? 1280 : 0);
   g_pipes.fetch_add(1, std::memory_order_relaxed);
   ap->connect();
 
