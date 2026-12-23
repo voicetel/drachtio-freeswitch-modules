@@ -17,6 +17,11 @@ honest about which layer proves what:
 | 4. Standalone ASan/TSan concurrency soak | no data races / UAF / leaks in transport+lifecycle | the FS glue; the vendor-SDK paths |
 | (5. live-credential soak) | end-to-end behavior + full concurrency | — (this one needs your creds + calls) |
 
+`tests/e2e` sits between layers 4 and 5 for mod_deepgram_transcribe: a real
+FreeSWITCH, real (loopback) calls and the real glue, with a local stand-in for
+the vendor. It proves the module's side of the contract, not Deepgram's. See
+[`tests/e2e/README.md`](../tests/e2e/README.md).
+
 Layers 1–4 are all doable on a dev box / in Docker. Layer 5 needs real vendor
 credentials and live calls — it can't be faithfully mocked for SDK-based vendors
 (AWS/Azure) and is the only thing that confirms "zero races" under production load.
