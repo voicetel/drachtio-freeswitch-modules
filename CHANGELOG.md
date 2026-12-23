@@ -23,8 +23,30 @@ live-credentials soak (see `docs/TESTING.md`).
   `DEEPGRAM_SPEECH_MODEL` and reads the turn settings from
   `DEEPGRAM_SPEECH_EOT_THRESHOLD`, `_EAGER_EOT_THRESHOLD`, `_EOT_TIMEOUT_MS`
   and `_LANGUAGE_HINTS` (platform task 448). Other models are unchanged.
-  **[unit]** the request path; the parameters were checked against the service
-  with 8 kHz audio.
+  The parameters were checked against the service with 8 kHz audio.
+  - Audio goes out in 80 ms chunks, which Deepgram strongly recommends for Flux.
+    A partly filled chunk is flushed before `CloseStream`. This is in the
+    deepgram `AudioPipe` only: it is a Flux requirement, not a transport fix
+    owed to the audio_fork copy.
+  - Turn state changes are always delivered. The empty-transcript filter would
+    have dropped a `TurnResumed` or `EndOfTurn` without text.
+  - `DEEPGRAM_SPEECH_REDACT` is sent. A value v2 does not support is refused by
+    Deepgram rather than ignored.
+  - `stereo`, a value outside Deepgram's documented ranges, or an overlong
+    request fails the start command, with the reason in the log.
+  - Known limit: a stop or hangup mid-turn yields no `EndOfTurn` (see the module
+    README).
+- **New end-to-end test, `tests/e2e`.** Runs mod_deepgram_transcribe in a real
+  FreeSWITCH against a local stand-in for Deepgram, plain or with the module
+  under ASan/UBSan/LSan. The deepgram soak now runs half its iterations with
+  chunking on.
+- **Verification.** **[unit]** **[tsan]** (soak run twice). cppcheck and
+  clang-tidy show no new defects against v0.8.6. `tests/e2e` passes in
+  FreeSWITCH 1.11.5, plain and under ASan/UBSan/LSan, and was shown to fail with
+  the flush removed and with a planted leak. **Pending:** the 1.10.12
+  **[build]** step; TSan of the FS glue (needs an instrumented FreeSWITCH); and
+  a live call to Deepgram with this version, so the 80 ms chunks, redaction and
+  turn events have only met the stand-in.
 
 ---
 
