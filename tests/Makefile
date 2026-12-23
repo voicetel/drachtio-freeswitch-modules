@@ -28,9 +28,9 @@ BUILD     = build
 DEEPGRAM  = ../modules/mod_deepgram_transcribe
 AUDIOFORK = ../modules/mod_audio_fork
 
-TESTS     = test_base64 test_simple_buffer
+TESTS     = test_base64 test_simple_buffer test_flux_path
 BINS      = $(addprefix $(BUILD)/,$(TESTS))
-COV_SRCS  = base64.hpp simple_buffer.h
+COV_SRCS  = base64.hpp simple_buffer.h flux_path.hpp
 
 .PHONY: test coverage sanitize clean
 
@@ -45,10 +45,13 @@ sanitize: | $(BUILD)
 	@set -e; \
 	$(CXX) -std=c++11 -g -O1 $(SANFLAGS) -I$(AUDIOFORK) -o $(BUILD)/test_base64_san test_base64.cpp; \
 	$(CXX) -std=c++11 -g -O1 $(SANFLAGS) -I$(DEEPGRAM) -o $(BUILD)/test_simple_buffer_san test_simple_buffer.cpp; \
+	$(CXX) -std=c++11 -g -O1 $(SANFLAGS) -I$(DEEPGRAM) -o $(BUILD)/test_flux_path_san test_flux_path.cpp; \
 	echo "== ASan/UBSan: test_base64 =="; \
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 $(BUILD)/test_base64_san; \
 	echo "== ASan/UBSan: test_simple_buffer =="; \
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 $(BUILD)/test_simple_buffer_san; \
+	echo "== ASan/UBSan: test_flux_path =="; \
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 $(BUILD)/test_flux_path_san; \
 	echo "ASan/UBSan: clean (no sanitizer errors)"
 
 $(BUILD):
@@ -60,14 +63,20 @@ $(BUILD)/test_base64.o: test_base64.cpp test_util.h | $(BUILD)
 $(BUILD)/test_simple_buffer.o: test_simple_buffer.cpp test_util.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(COVFLAGS) -I$(DEEPGRAM) -c -o $@ test_simple_buffer.cpp
 
+$(BUILD)/test_flux_path.o: test_flux_path.cpp test_util.h $(DEEPGRAM)/flux_path.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(COVFLAGS) -I$(DEEPGRAM) -c -o $@ test_flux_path.cpp
+
 $(BUILD)/test_base64: $(BUILD)/test_base64.o
 	$(CXX) $(COVFLAGS) -o $@ $^
 
 $(BUILD)/test_simple_buffer: $(BUILD)/test_simple_buffer.o
 	$(CXX) $(COVFLAGS) -o $@ $^
 
+$(BUILD)/test_flux_path: $(BUILD)/test_flux_path.o
+	$(CXX) $(COVFLAGS) -o $@ $^
+
 coverage: test
-	@gcov -r -o $(BUILD) test_base64.cpp test_simple_buffer.cpp >/dev/null 2>&1 || true
+	@gcov -r -o $(BUILD) test_base64.cpp test_simple_buffer.cpp test_flux_path.cpp >/dev/null 2>&1 || true
 	@echo "--- host coverage (FreeSWITCH-independent units) ---"
 	@total=0; covered=0; \
 	for h in $(COV_SRCS); do \

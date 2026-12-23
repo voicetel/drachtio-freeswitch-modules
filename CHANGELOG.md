@@ -15,6 +15,19 @@ live-credentials soak (see `docs/TESTING.md`).
 
 ---
 
+## v0.8.7 — 2026-12-23
+
+- **mod_deepgram_transcribe runs the Flux models.** `flux-general-en` and
+  `flux-general-multi` are served on `/v2/listen` only; the module asked
+  `/v1/listen` for them and was refused. It now picks the endpoint from
+  `DEEPGRAM_SPEECH_MODEL` and reads the turn settings from
+  `DEEPGRAM_SPEECH_EOT_THRESHOLD`, `_EAGER_EOT_THRESHOLD`, `_EOT_TIMEOUT_MS`
+  and `_LANGUAGE_HINTS` (platform task 448). Other models are unchanged.
+  **[unit]** the request path; the parameters were checked against the service
+  with 8 kHz audio.
+
+---
+
 ## v0.8.6 — 2026-12-12
 
 - **Provider refusals carry their status.** A consumer could not tell a

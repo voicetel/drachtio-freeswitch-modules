@@ -49,6 +49,27 @@ Stop transcription on the channel.
 | DEEPGRAM_SPEECH_ENDPOINTING  | https://developers.deepgram.com/documentation/features/endpointing/ |
 | DEEPGRAM_SPEECH_VAD_TURNOFF | https://developers.deepgram.com/documentation/features/voice-activity-detection/ |
 
+#### Flux models
+
+A `DEEPGRAM_SPEECH_MODEL` of `flux-general-en` or `flux-general-multi` on a mono
+capture is served by [`/v2/listen`](https://developers.deepgram.com/reference/speech-to-text/listen-flux).
+It reads these variables and no others, because v2 refuses a parameter it does
+not know:
+
+| variable | Description |
+| --- | ----------- |
+| DEEPGRAM_SPEECH_EOT_THRESHOLD | confidence that ends a turn |
+| DEEPGRAM_SPEECH_EAGER_EOT_THRESHOLD | confidence for an early end of turn |
+| DEEPGRAM_SPEECH_EOT_TIMEOUT_MS | silence that ends a turn whatever the confidence |
+| DEEPGRAM_SPEECH_PROFANITY_FILTER, DEEPGRAM_SPEECH_NUMERALS | as above |
+| DEEPGRAM_SPEECH_KEYTERMS | comma-separated key terms |
+| DEEPGRAM_SPEECH_LANGUAGE_HINTS | comma-separated languages, `flux-general-multi` only |
+| DEEPGRAM_SPEECH_TAG | as above |
+
+Results arrive on `deepgram_transcribe::transcription` as Deepgram's `TurnInfo`
+messages: `transcript` is the whole turn so far, and `event` is `EndOfTurn` on
+the last one.
+
 
 ### Events
 `deepgram_transcribe::transcription` - returns an interim or final transcription.  The event contains a JSON body describing the transcription result:
